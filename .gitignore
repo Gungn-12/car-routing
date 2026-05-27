@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+build/
+dist/
+*.egg-info/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project runtime artifacts
+backend/q_table.json
+backend/*.log
+
+# Video/report outputs (keep structure, ignore large files if needed)
+video/*.mp4
+video/*.avi
+report/*.pdf

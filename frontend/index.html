@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>新能源物流调度仿真</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+    <div class="app-grid">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <h1 class="app-title">新能源物流调度仿真</h1>
+            </div>
+            <div class="header-center">
+                <select id="strategySelect" class="select-dark">
+                    <option value="nearest_first">最近优先</option>
+                    <option value="max_reward">最大收益</option>
+                    <option value="collaborative">协同调度</option>
+                    <option value="adaptive">自适应</option>
+                    <option value="rl_agent">强化学习</option>
+                </select>
+                <button id="btnStart" class="btn btn-primary">开始</button>
+                <button id="btnPause" class="btn btn-warning">暂停</button>
+                <button id="btnReset" class="btn btn-danger">重置</button>
+                <div class="speed-group">
+                    <button class="btn btn-speed" data-speed="1">1x</button>
+                    <button class="btn btn-speed" data-speed="5">5x</button>
+                    <button class="btn btn-speed" data-speed="10">10x</button>
+                    <button class="btn btn-speed" data-speed="50">50x</button>
+                </div>
+            </div>
+            <div class="header-right">
+                <div class="time-display">
+                    <span class="time-label">仿真时间</span>
+                    <span id="currentTime" class="time-value">00:00</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Map Area -->
+        <main class="map-area">
+            <canvas id="mapCanvas"></canvas>
+            <div id="mapTooltip" class="map-tooltip"></div>
+        </main>
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <!-- Score Card -->
+            <div class="card score-card">
+                <div class="card-header">
+                    <span class="card-title">当前得分</span>
+                </div>
+                <div class="card-body">
+                    <div id="scoreValue" class="score-value">0</div>
+                </div>
+            </div>
+
+            <!-- Time Card -->
+            <div class="card time-card">
+                <div class="card-header">
+                    <span class="card-title">仿真时间</span>
+                </div>
+                <div class="card-body">
+                    <div id="simTimeValue" class="time-big">00:00</div>
+                </div>
+            </div>
+
+            <!-- Vehicle List -->
+            <div class="card vehicle-card">
+                <div class="card-header">
+                    <span class="card-title">车辆状态</span>
+                    <span id="vehicleCount" class="badge">0</span>
+                </div>
+                <div class="card-body">
+                    <div id="vehicleList" class="vehicle-list"></div>
+                </div>
+            </div>
+
+            <!-- Task Stats -->
+            <div class="card task-stats-card">
+                <div class="card-header">
+                    <span class="card-title">任务统计</span>
+                </div>
+                <div class="card-body task-stats-body">
+                    <div class="stat-item">
+                        <div id="statPending" class="stat-value text-red">0</div>
+                        <div class="stat-label">待处理</div>
+                    </div>
+                    <div class="stat-item">
+                        <div id="statAssigned" class="stat-value text-orange">0</div>
+                        <div class="stat-label">已分配</div>
+                    </div>
+                    <div class="stat-item">
+                        <div id="statCompleted" class="stat-value text-green">0</div>
+                        <div class="stat-label">已完成</div>
+                    </div>
+                    <div class="stat-item">
+                        <div id="statFailed" class="stat-value text-gray">0</div>
+                        <div class="stat-label">失败</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Station Stats -->
+            <div class="card station-card">
+                <div class="card-header">
+                    <span class="card-title">充电站状态</span>
+                </div>
+                <div class="card-body">
+                    <div id="stationList" class="station-list"></div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Footer Charts -->
+        <footer class="footer">
+            <div class="chart-panel">
+                <div class="chart-title">收益曲线</div>
+                <canvas id="scoreChart"></canvas>
+            </div>
+            <div class="chart-panel">
+                <div class="chart-title">任务分布</div>
+                <canvas id="taskPieChart"></canvas>
+            </div>
+            <div class="chart-panel">
+                <div class="chart-title">车辆利用率</div>
+                <canvas id="utilChart"></canvas>
+            </div>
+        </footer>
+    </div>
+
+    <!-- 静态对比弹窗 -->
+    <div id="compareModal" class="modal hidden">
+        <div class="modal-overlay"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>静态对比结果</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div id="compareBody" class="modal-body"></div>
+        </div>
+    </div>
+
+    <!-- 工具提示 -->
+    <div id="tooltip" class="tooltip hidden"></div>
+
+    <!-- 调试覆盖层：若 JS 正常加载会被移除，否则保留提示 -->
+    <div id="debugOverlay" style="position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;background:rgba(0,0,0,0.85);color:#10b981;font-family:monospace;padding:20px;white-space:pre-wrap;overflow:auto;">等待脚本加载...</div>
+
+    <!-- 模块加载检测：若 3 秒后 overlay 仍未被更新，提示用户 -->
+    <script>
+        (function() {
+            const startTime = Date.now();
+            const check = function() {
+                const el = document.getElementById('debugOverlay');
+                if (!el) return;
+                if (el.textContent.indexOf('脚本开始执行') === -1) {
+                    el.textContent = '模块脚本未能加载。请检查：\n1. 是否通过 http://localhost:8000 访问（不要直接打开 HTML 文件）\n2. 浏览器控制台(F12)是否有红色错误\n3. 后端服务是否已启动 (python main.py)\n4. 尝试强制刷新 (Ctrl+F5 或 Cmd+Shift+R)';
+                    el.style.color = '#ef4444';
+                }
+            };
+            setTimeout(check, 3000);
+        })();
+    </script>
+
+    <!-- 模块脚本 -->
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
